@@ -1,0 +1,108 @@
+{
+  "info": {
+    "name": "Meridian Bank - Open Banking API Collection v3.1",
+    "_postman_id": "c1f93010-8e45-4f0e-9201-9871ab34cd01",
+    "description": "Comprehensive Postman test collection for Meridian Bank Open Banking API Gateway covering Consents, Accounts, Payments, and Events.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "1. Consents",
+      "item": [
+        {
+          "name": "Create Consent",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{master_token}}" },
+              { "key": "x-fapi-financial-id", "value": "{{financial_id}}" },
+              { "key": "x-fapi-interaction-id", "value": "{{$guid}}" },
+              { "key": "x-idempotency-key", "value": "{{$guid}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"Data\": {\n    \"Permissions\": [\n      \"ReadAccountsDetail\",\n      \"ReadBalances\",\n      \"ReadTransactionsDetail\"\n    ],\n    \"ExpirationDateTime\": \"2026-12-31T23:59:59Z\"\n  },\n  \"Risk\": {}\n}"
+            },
+            "url": { "raw": "{{base_url}}/consents", "host": ["{{base_url}}"], "path": ["consents"] }
+          }
+        },
+        {
+          "name": "Get Consent Details",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{master_token}}" },
+              { "key": "x-fapi-financial-id", "value": "{{financial_id}}" },
+              { "key": "x-fapi-interaction-id", "value": "{{$guid}}" }
+            ],
+            "url": { "raw": "{{base_url}}/consents/8e45fa67-b892-4f0e-9201-9871ab34cd01", "host": ["{{base_url}}"], "path": ["consents", "8e45fa67-b892-4f0e-9201-9871ab34cd01"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Accounts & Balances",
+      "item": [
+        {
+          "name": "List Consented Accounts",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{master_token}}" },
+              { "key": "x-fapi-financial-id", "value": "{{financial_id}}" },
+              { "key": "x-fapi-interaction-id", "value": "{{$guid}}" }
+            ],
+            "url": { "raw": "{{base_url}}/accounts", "host": ["{{base_url}}"], "path": ["accounts"] }
+          }
+        },
+        {
+          "name": "Get Balances",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{master_token}}" },
+              { "key": "x-fapi-financial-id", "value": "{{financial_id}}" },
+              { "key": "x-fapi-interaction-id", "value": "{{$guid}}" }
+            ],
+            "url": { "raw": "{{base_url}}/accounts/acc-8921-prod-01/balances", "host": ["{{base_url}}"], "path": ["accounts", "acc-8921-prod-01", "balances"] }
+          }
+        },
+        {
+          "name": "Get Transactions",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{master_token}}" },
+              { "key": "x-fapi-financial-id", "value": "{{financial_id}}" },
+              { "key": "x-fapi-interaction-id", "value": "{{$guid}}" }
+            ],
+            "url": { "raw": "{{base_url}}/accounts/acc-8921-prod-01/transactions?limit=10", "host": ["{{base_url}}"], "path": ["accounts", "acc-8921-prod-01", "transactions"], "query": [{"key": "limit", "value": "10"}] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Payments",
+      "item": [
+        {
+          "name": "Initiate Domestic Payment",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{master_token}}" },
+              { "key": "x-fapi-financial-id", "value": "{{financial_id}}" },
+              { "key": "x-idempotency-key", "value": "{{$guid}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"Data\": {\n    \"ConsentId\": \"8e45fa67-b892-4f0e-9201-9871ab34cd01\",\n    \"Initiation\": {\n      \"InstructedAmount\": { \"Amount\": \"250.00\", \"Currency\": \"GBP\" },\n      \"CreditorAccount\": {\n        \"SchemeName\": \"UK.OBIE.SortCodeAccountNumber\",\n        \"Identification\": \"400512-11883344\",\n        \"Name\": \"High Street Properties Ltd\"\n      }\n    }\n  },\n  \"Risk\": { \"PaymentContextCode\": \"BillPayment\" }\n}"
+            },
+            "url": { "raw": "{{base_url}}/domestic-payments", "host": ["{{base_url}}"], "path": ["domestic-payments"] }
+          }
+        }
+      ]
+    }
+  ]
+}

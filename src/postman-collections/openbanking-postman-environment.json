@@ -1,0 +1,11 @@
+{
+  "id": "e9821034-7712-4c21-9988-123456789abc",
+  "name": "Meridian Bank - Sandbox Environment",
+  "values": [
+    { "key": "base_url", "value": "http://127.0.0.1:8000/v3.1", "enabled": true },
+    { "key": "auth_url", "value": "http://127.0.0.1:8000/oauth", "enabled": true },
+    { "key": "financial_id", "value": "meridian-bank-uk-001", "enabled": true },
+    { "key": "client_id", "value": "tpp-fintech-demo-01", "enabled": true },
+    { "key": "master_token", "value": "sandbox-master-test-token-2026", "enabled": true }
+  ]
+}

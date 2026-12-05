@@ -1,0 +1,51 @@
+static_resources:
+  listeners:
+  - name: openbanking_ingress_listener
+    address:
+      socket_address:
+        address: 0.0.0.0
+        port_value: 8443
+    filter_chains:
+    - transport_socket:
+        name: envoy.transport_sockets.tls
+        typed_config:
+          "@type": type.googleapis.com/envoy.extensions.transport_sockets.tls.v3.DownstreamTlsContext
+          common_tls_context:
+            tls_certificates:
+            - certificate_chain: { filename: "/etc/ssl/certs/meridian-server.crt" }
+              private_key: { filename: "/etc/ssl/private/meridian-server.key" }
+            validation_context:
+              trusted_ca: { filename: "/etc/ssl/certs/openbanking-directory-root.crt" }
+              require_client_certificate: true
+      filters:
+      - name: envoy.filters.network.http_connection_manager
+        typed_config:
+          "@type": type.googleapis.com/envoy.extensions.filters.network.http_connection_manager.v3.HttpConnectionManager
+          stat_prefix: ingress_http
+          route_config:
+            name: openbanking_routes
+            virtual_hosts:
+            - name: meridian_openbanking
+              domains: ["api.meridianbank.example", "sandbox.api.meridianbank.example"]
+              routes:
+              - match: { prefix: "/v3.1/" }
+                route: { cluster: meridian_backend_cluster, timeout: 5s }
+          http_filters:
+          - name: envoy.filters.http.router
+            typed_config:
+              "@type": type.googleapis.com/envoy.extensions.filters.http.router.v3.Router
+
+  clusters:
+  - name: meridian_backend_cluster
+    connect_timeout: 0.5s
+    type: STRICT_DNS
+    lb_policy: ROUND_ROBIN
+    load_assignment:
+      cluster_name: meridian_backend_cluster
+      endpoints:
+      - lb_endpoints:
+        - endpoint:
+            address:
+              socket_address:
+                address: 127.0.0.1
+                port_value: 8000

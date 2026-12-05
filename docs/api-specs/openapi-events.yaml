@@ -1,0 +1,258 @@
+openapi: 3.0.3
+info:
+  title: Meridian Bank Open Banking - Event Notification API
+  version: 3.1.0
+  description: >
+    Event Notification API compliant with UK OBIE v3.1.x and OpenID Shared Signals and Events (SSE).
+    Provides webhook subscriptions and an aggregated polling mechanism for real-time lifecycle
+    notifications (consent revocation, payment status change, account link).
+  contact:
+    name: Meridian API Platform Team
+    email: api-support@meridianbank.example
+    url: https://developer.meridianbank.example
+  license:
+    name: Apache 2.0
+    url: https://www.apache.org/licenses/LICENSE-2.0.html
+servers:
+  - url: https://sandbox.api.meridianbank.example/v3.1
+    description: Sandbox testing environment
+  - url: https://api.meridianbank.example/v3.1
+    description: Production environment
+security:
+  - OAuth2Security:
+      - events
+
+paths:
+  /event-subscriptions:
+    post:
+      summary: Create Event Notification Subscription
+      description: Registers an event webhook or polling subscription for specified security and banking event types.
+      operationId: createEventSubscription
+      tags:
+        - Event Subscriptions
+      parameters:
+        - $ref: '#/components/parameters/xFapiInteractionId'
+        - $ref: '#/components/parameters/xFapiFinancialId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateEventSubscriptionRequest'
+      responses:
+        '201':
+          description: Event subscription registered
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EventSubscriptionResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /event-subscriptions/{subId}:
+    get:
+      summary: Retrieve Event Subscription Details
+      description: Fetches registration metadata and active event filters for an event subscription.
+      operationId: getEventSubscriptionById
+      tags:
+        - Event Subscriptions
+      parameters:
+        - name: subId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: '#/components/parameters/xFapiInteractionId'
+        - $ref: '#/components/parameters/xFapiFinancialId'
+      responses:
+        '200':
+          description: Subscription details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EventSubscriptionResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+    delete:
+      summary: Delete Event Subscription
+      description: Cancels an active event subscription and halts webhook dispatch or queue retention.
+      operationId: deleteEventSubscription
+      tags:
+        - Event Subscriptions
+      parameters:
+        - name: subId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: '#/components/parameters/xFapiInteractionId'
+        - $ref: '#/components/parameters/xFapiFinancialId'
+      responses:
+        '204':
+          description: Subscription cancelled successfully
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /events:
+    post:
+      summary: Poll Aggregated Security & Banking Events
+      description: Polls the event queue using OpenID SET (Security Event Token) format and acknowledges receipt of prior events.
+      operationId: pollEvents
+      tags:
+        - Event Polling
+      parameters:
+        - $ref: '#/components/parameters/xFapiInteractionId'
+        - $ref: '#/components/parameters/xFapiFinancialId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PollEventsRequest'
+      responses:
+        '200':
+          description: Aggregated events returned
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PollEventsResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+components:
+  securitySchemes:
+    OAuth2Security:
+      type: oauth2
+      flows:
+        authorizationCode:
+          authorizationUrl: https://sandbox.api.meridianbank.example/oauth/authorize
+          tokenUrl: https://sandbox.api.meridianbank.example/oauth/token
+          scopes:
+            events: Access event subscriptions and polling
+
+  parameters:
+    xFapiInteractionId:
+      name: x-fapi-interaction-id
+      in: header
+      required: false
+      schema: { type: string, format: uuid }
+    xFapiFinancialId:
+      name: x-fapi-financial-id
+      in: header
+      required: true
+      schema: { type: string, example: meridian-bank-uk-001 }
+
+  schemas:
+    EventType:
+      type: string
+      enum:
+        - urn:bank:events:consent-revoked
+        - urn:bank:events:payment-status-changed
+        - urn:bank:events:account-access-consent-linked
+
+    CreateEventSubscriptionRequest:
+      type: object
+      required: [Data]
+      properties:
+        Data:
+          type: object
+          required: [CallbackUrl, EventTypes]
+          properties:
+            CallbackUrl:
+              type: string
+              format: uri
+              example: https://tpp.fintech.example/webhooks/openbanking
+            Version:
+              type: string
+              example: 'v3.1'
+            EventTypes:
+              type: array
+              items:
+                $ref: '#/components/schemas/EventType'
+
+    EventSubscriptionResponse:
+      type: object
+      required: [Data, Links, Meta]
+      properties:
+        Data:
+          type: object
+          required: [SubscriptionId, CallbackUrl, EventTypes]
+          properties:
+            SubscriptionId:
+              type: string
+              format: uuid
+              example: sub-8819-01-meridian
+            CallbackUrl:
+              type: string
+              format: uri
+            Version:
+              type: string
+            EventTypes:
+              type: array
+              items:
+                $ref: '#/components/schemas/EventType'
+        Links:
+          type: object
+          properties:
+            Self: { type: string, format: uri }
+        Meta:
+          type: object
+
+    PollEventsRequest:
+      type: object
+      properties:
+        maxEvents:
+          type: integer
+          default: 10
+        ack:
+          type: array
+          items:
+            type: string
+          description: Array of event jti tokens being acknowledged
+
+    PollEventsResponse:
+      type: object
+      required: [sets]
+      properties:
+        sets:
+          type: object
+          additionalProperties:
+            type: string
+            description: Signed JWT Security Event Token (SET)
+          example:
+            "https://tpp.fintech.example/events/evt-101": "eyJhbGciOiJQUzI1NiIsInR5cCI6InNldCtqd3QifQ..."
+        moreAvailable:
+          type: boolean
+          example: false
+
+    ErrorResponse:
+      type: object
+      required: [Code, Id, Message, Path, Url]
+      properties:
+        Code: { type: string }
+        Id: { type: string, format: uuid }
+        Message: { type: string }
+        Path: { type: string }
+        Url: { type: string, format: uri }
+
+  responses:
+    BadRequest:
+      description: 400 Bad Request
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+    Unauthorized:
+      description: 401 Unauthorized
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+    NotFound:
+      description: 404 Not Found
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }

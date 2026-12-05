@@ -1,0 +1,541 @@
+openapi: 3.0.3
+info:
+  title: Meridian Bank Open Banking - Payments API
+  version: 3.1.0
+  description: >
+    Payment Initiation Service (PIS) API compliant with UK OBIE v3.1.x, EU PSD2 RTS,
+    and Australia CDR. Supports domestic payments, international multi-currency transfers,
+    idempotent order submissions, and full lifecycle tracking.
+  contact:
+    name: Meridian API Platform Team
+    email: api-support@meridianbank.example
+    url: https://developer.meridianbank.example
+  license:
+    name: Apache 2.0
+    url: https://www.apache.org/licenses/LICENSE-2.0.html
+servers:
+  - url: https://sandbox.api.meridianbank.example/v3.1
+    description: Sandbox testing environment
+  - url: https://api.meridianbank.example/v3.1
+    description: Production environment
+security:
+  - OAuth2Security:
+      - payments
+
+paths:
+  /domestic-payment-consents:
+    post:
+      summary: Create Domestic Payment Consent
+      description: Establishes a payment-specific consent resource defining payer, payee, and monetary authorization.
+      operationId: createDomesticPaymentConsent
+      tags:
+        - Domestic Payment Consents
+      parameters:
+        - $ref: '#/components/parameters/xFapiInteractionId'
+        - $ref: '#/components/parameters/xFapiFinancialId'
+        - $ref: '#/components/parameters/xIdempotencyKey'
+        - $ref: '#/components/parameters/xFapiCustomerIpAddress'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateDomesticPaymentConsentRequest'
+      responses:
+        '201':
+          description: Domestic payment consent established
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DomesticPaymentConsentResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /domestic-payment-consents/{consentId}:
+    get:
+      summary: Get Domestic Payment Consent
+      description: Returns status and execution parameters for a domestic payment consent.
+      operationId: getDomesticPaymentConsent
+      tags:
+        - Domestic Payment Consents
+      parameters:
+        - name: consentId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: '#/components/parameters/xFapiInteractionId'
+        - $ref: '#/components/parameters/xFapiFinancialId'
+      responses:
+        '200':
+          description: Payment consent details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DomesticPaymentConsentResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /domestic-payments:
+    post:
+      summary: Initiate Domestic Payment Order
+      description: Executes immediate domestic payment dispatch backed by an Authorised Payment Consent and verified Idempotency Key.
+      operationId: createDomesticPayment
+      tags:
+        - Domestic Payments
+      parameters:
+        - $ref: '#/components/parameters/xFapiInteractionId'
+        - $ref: '#/components/parameters/xFapiFinancialId'
+        - $ref: '#/components/parameters/xIdempotencyKey'
+        - $ref: '#/components/parameters/xFapiCustomerIpAddress'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateDomesticPaymentRequest'
+      responses:
+        '201':
+          description: Payment initiated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DomesticPaymentResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /domestic-payments/{paymentId}:
+    get:
+      summary: Get Domestic Payment Details
+      description: Polls the real-time settlement status of an initiated payment.
+      operationId: getDomesticPaymentById
+      tags:
+        - Domestic Payments
+      parameters:
+        - name: paymentId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: '#/components/parameters/xFapiInteractionId'
+        - $ref: '#/components/parameters/xFapiFinancialId'
+      responses:
+        '200':
+          description: Real-time payment execution status
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DomesticPaymentResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /international-payment-consents:
+    post:
+      summary: Create International Payment Consent
+      description: Creates a cross-border payment consent including FX quote and exchange rate terms.
+      operationId: createInternationalPaymentConsent
+      tags:
+        - International Payment Consents
+      parameters:
+        - $ref: '#/components/parameters/xFapiInteractionId'
+        - $ref: '#/components/parameters/xFapiFinancialId'
+        - $ref: '#/components/parameters/xIdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateInternationalPaymentConsentRequest'
+      responses:
+        '201':
+          description: International payment consent created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InternationalPaymentConsentResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /international-payment-consents/{consentId}:
+    get:
+      summary: Get International Payment Consent
+      description: Retrieves international consent details including exchange rate guarantee.
+      operationId: getInternationalPaymentConsent
+      tags:
+        - International Payment Consents
+      parameters:
+        - name: consentId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: '#/components/parameters/xFapiInteractionId'
+        - $ref: '#/components/parameters/xFapiFinancialId'
+      responses:
+        '200':
+          description: International consent details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InternationalPaymentConsentResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /international-payments:
+    post:
+      summary: Initiate International Payment
+      description: Dispatches cross-border remittance order to international clearing rail.
+      operationId: createInternationalPayment
+      tags:
+        - International Payments
+      parameters:
+        - $ref: '#/components/parameters/xFapiInteractionId'
+        - $ref: '#/components/parameters/xFapiFinancialId'
+        - $ref: '#/components/parameters/xIdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateInternationalPaymentRequest'
+      responses:
+        '201':
+          description: International payment accepted for settlement
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InternationalPaymentResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /international-payments/{paymentId}:
+    get:
+      summary: Get International Payment Details
+      description: Checks SWIFT/SEPA settlement status and conversion details.
+      operationId: getInternationalPaymentById
+      tags:
+        - International Payments
+      parameters:
+        - name: paymentId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: '#/components/parameters/xFapiInteractionId'
+        - $ref: '#/components/parameters/xFapiFinancialId'
+      responses:
+        '200':
+          description: International payment details returned
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InternationalPaymentResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+components:
+  securitySchemes:
+    OAuth2Security:
+      type: oauth2
+      flows:
+        authorizationCode:
+          authorizationUrl: https://sandbox.api.meridianbank.example/oauth/authorize
+          tokenUrl: https://sandbox.api.meridianbank.example/oauth/token
+          scopes:
+            payments: Payment initiation operations
+
+  parameters:
+    xFapiInteractionId:
+      name: x-fapi-interaction-id
+      in: header
+      required: false
+      schema: { type: string, format: uuid }
+    xFapiFinancialId:
+      name: x-fapi-financial-id
+      in: header
+      required: true
+      schema: { type: string, example: meridian-bank-uk-001 }
+    xIdempotencyKey:
+      name: x-idempotency-key
+      in: header
+      required: true
+      schema: { type: string, format: uuid }
+    xFapiCustomerIpAddress:
+      name: x-fapi-customer-ip-address
+      in: header
+      required: false
+      schema: { type: string, example: 198.51.100.45 }
+
+  schemas:
+    PaymentStatus:
+      type: string
+      enum:
+        - AwaitingAuthorisation
+        - Authorised
+        - AcceptedSettlementInProcess
+        - AcceptedSettlementCompleted
+        - Rejected
+        - Cancelled
+
+    InstructedAmount:
+      type: object
+      required: [Amount, Currency]
+      properties:
+        Amount: { type: string, example: '450.00' }
+        Currency: { type: string, pattern: '^[A-Z]{3}$', example: GBP }
+
+    DebtorAccount:
+      type: object
+      required: [SchemeName, Identification]
+      properties:
+        SchemeName: { type: string, example: UK.OBIE.SortCodeAccountNumber }
+        Identification: { type: string, example: '204514-98471203' }
+        Name: { type: string, example: Priya Mehta }
+
+    CreditorAccount:
+      type: object
+      required: [SchemeName, Identification, Name]
+      properties:
+        SchemeName: { type: string, example: UK.OBIE.SortCodeAccountNumber }
+        Identification: { type: string, example: '400512-11883344' }
+        Name: { type: string, example: High Street Properties Ltd }
+
+    RemittanceInformation:
+      type: object
+      properties:
+        Reference: { type: string, example: 'INV-2026-904' }
+        Unstructured: { type: string, example: 'Payment for invoice 904' }
+
+    Risk:
+      type: object
+      required: [PaymentContextCode]
+      properties:
+        PaymentContextCode:
+          type: string
+          enum: [BillPayment, EcommerceGoods, EcommerceServices, PersonToPerson, Other]
+          example: BillPayment
+        MerchantCategoryCode: { type: string, example: '6012' }
+        MerchantCustomerIdentification: { type: string, example: 'CUST-8831' }
+        DeliveryAddress:
+          type: object
+          properties:
+            AddressLine: { type: array, items: { type: string } }
+            PostCode: { type: string, example: 'EC2A 4NE' }
+            TownName: { type: string, example: 'London' }
+            Country: { type: string, example: 'GB' }
+
+    CreateDomesticPaymentConsentRequest:
+      type: object
+      required: [Data, Risk]
+      properties:
+        Data:
+          type: object
+          required: [Initiation]
+          properties:
+            Initiation:
+              type: object
+              required: [InstructedAmount, CreditorAccount]
+              properties:
+                InstructionIdentification: { type: string, example: 'INSTR-99120-A' }
+                EndToEndIdentification: { type: string, example: 'E2E-77319-X' }
+                InstructedAmount: { $ref: '#/components/schemas/InstructedAmount' }
+                DebtorAccount: { $ref: '#/components/schemas/DebtorAccount' }
+                CreditorAccount: { $ref: '#/components/schemas/CreditorAccount' }
+                RemittanceInformation: { $ref: '#/components/schemas/RemittanceInformation' }
+        Risk: { $ref: '#/components/schemas/Risk' }
+
+    CreateDomesticPaymentRequest:
+      type: object
+      required: [Data, Risk]
+      properties:
+        Data:
+          type: object
+          required: [ConsentId, Initiation]
+          properties:
+            ConsentId: { type: string, format: uuid }
+            Initiation:
+              type: object
+              required: [InstructedAmount, CreditorAccount]
+              properties:
+                InstructionIdentification: { type: string }
+                EndToEndIdentification: { type: string }
+                InstructedAmount: { $ref: '#/components/schemas/InstructedAmount' }
+                DebtorAccount: { $ref: '#/components/schemas/DebtorAccount' }
+                CreditorAccount: { $ref: '#/components/schemas/CreditorAccount' }
+        Risk: { $ref: '#/components/schemas/Risk' }
+
+    DomesticPaymentConsentResponse:
+      type: object
+      required: [Data, Links, Meta]
+      properties:
+        Data:
+          type: object
+          required: [ConsentId, Status, CreationDateTime, Initiation]
+          properties:
+            ConsentId: { type: string, format: uuid }
+            Status: { $ref: '#/components/schemas/PaymentStatus' }
+            CreationDateTime: { type: string, format: date-time }
+            StatusUpdateDateTime: { type: string, format: date-time }
+            Initiation: { type: object }
+        Links: { $ref: '#/components/schemas/Links' }
+        Meta: { $ref: '#/components/schemas/Meta' }
+
+    DomesticPaymentResponse:
+      type: object
+      required: [Data, Links, Meta]
+      properties:
+        Data:
+          type: object
+          required: [DomesticPaymentId, ConsentId, Status, CreationDateTime, Initiation]
+          properties:
+            DomesticPaymentId: { type: string, format: uuid }
+            ConsentId: { type: string, format: uuid }
+            Status: { $ref: '#/components/schemas/PaymentStatus' }
+            CreationDateTime: { type: string, format: date-time }
+            StatusUpdateDateTime: { type: string, format: date-time }
+            ExpectedExecutionDateTime: { type: string, format: date-time }
+            Initiation: { type: object }
+        Links: { $ref: '#/components/schemas/Links' }
+        Meta: { $ref: '#/components/schemas/Meta' }
+
+    CreateInternationalPaymentConsentRequest:
+      type: object
+      required: [Data, Risk]
+      properties:
+        Data:
+          type: object
+          required: [Initiation]
+          properties:
+            Initiation:
+              type: object
+              required: [InstructedAmount, CurrencyOfTransfer, CreditorAccount]
+              properties:
+                InstructedAmount: { $ref: '#/components/schemas/InstructedAmount' }
+                CurrencyOfTransfer: { type: string, pattern: '^[A-Z]{3}$', example: EUR }
+                CreditorAccount: { $ref: '#/components/schemas/CreditorAccount' }
+        Risk: { $ref: '#/components/schemas/Risk' }
+
+    CreateInternationalPaymentRequest:
+      type: object
+      required: [Data, Risk]
+      properties:
+        Data:
+          type: object
+          required: [ConsentId, Initiation]
+          properties:
+            ConsentId: { type: string, format: uuid }
+            Initiation: { type: object }
+        Risk: { $ref: '#/components/schemas/Risk' }
+
+    InternationalPaymentConsentResponse:
+      type: object
+      required: [Data, Links, Meta]
+      properties:
+        Data:
+          type: object
+          required: [ConsentId, Status, Initiation]
+          properties:
+            ConsentId: { type: string, format: uuid }
+            Status: { $ref: '#/components/schemas/PaymentStatus' }
+            Initiation: { type: object }
+            ExchangeRateInformation:
+              type: object
+              properties:
+                UnitCurrency: { type: string, example: GBP }
+                ExchangeRate: { type: number, example: 1.1725 }
+                RateType: { type: string, example: Agreed }
+        Links: { $ref: '#/components/schemas/Links' }
+        Meta: { $ref: '#/components/schemas/Meta' }
+
+    InternationalPaymentResponse:
+      type: object
+      required: [Data, Links, Meta]
+      properties:
+        Data:
+          type: object
+          required: [InternationalPaymentId, ConsentId, Status]
+          properties:
+            InternationalPaymentId: { type: string, format: uuid }
+            ConsentId: { type: string, format: uuid }
+            Status: { $ref: '#/components/schemas/PaymentStatus' }
+            ExchangeRate: { type: number, example: 1.1725 }
+        Links: { $ref: '#/components/schemas/Links' }
+        Meta: { $ref: '#/components/schemas/Meta' }
+
+    Links:
+      type: object
+      required: [Self]
+      properties:
+        Self: { type: string, format: uri }
+    Meta:
+      type: object
+      properties:
+        TotalPages: { type: integer, example: 1 }
+
+    ErrorResponse:
+      type: object
+      required: [Code, Id, Message, Path, Url]
+      properties:
+        Code: { type: string, example: OBEX.Payment.Rejected }
+        Id: { type: string, format: uuid }
+        Message: { type: string }
+        Path: { type: string }
+        Url: { type: string, format: uri }
+
+  responses:
+    BadRequest:
+      description: 400 Bad Request
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+    Unauthorized:
+      description: 401 Unauthorized
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+    Forbidden:
+      description: 403 Forbidden
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+    NotFound:
+      description: 404 Not Found
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+    TooManyRequests:
+      description: 429 Too Many Requests
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+    InternalServerError:
+      description: 500 Internal Server Error
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }

@@ -1,0 +1,449 @@
+openapi: 3.0.3
+info:
+  title: Meridian Bank Open Banking - Consent API
+  version: 3.1.0
+  description: >
+    Account Access and Payment Consent Management API for Meridian Commercial Bank,
+    compliant with PSD2 (RTS 2018/389), UK Open Banking v3.1.x, India Account Aggregator (ReBIT v2.0),
+    and Australia CDR FAPI 1.0 Advanced standards.
+  contact:
+    name: Meridian API Platform Team
+    email: api-support@meridianbank.example
+    url: https://developer.meridianbank.example
+  license:
+    name: Apache 2.0
+    url: https://www.apache.org/licenses/LICENSE-2.0.html
+servers:
+  - url: https://sandbox.api.meridianbank.example/v3.1
+    description: Sandbox testing environment
+  - url: https://api.meridianbank.example/v3.1
+    description: Production environment
+security:
+  - OAuth2Security:
+      - consents
+
+paths:
+  /consents:
+    post:
+      summary: Create Consent Resource
+      description: Initiates a new account access consent resource in AwaitingAuthorisation status.
+      operationId: createConsent
+      tags:
+        - Consent Management
+      parameters:
+        - $ref: '#/components/parameters/xFapiInteractionId'
+        - $ref: '#/components/parameters/xFapiFinancialId'
+        - $ref: '#/components/parameters/xIdempotencyKey'
+        - $ref: '#/components/parameters/xFapiCustomerIpAddress'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateConsentRequest'
+            example:
+              Data:
+                Permissions:
+                  - ReadAccountsDetail
+                  - ReadBalances
+                  - ReadTransactionsDetail
+                  - ReadBeneficiaries
+                  - ReadStandingOrders
+                  - ReadDirectDebits
+                ExpirationDateTime: '2026-12-31T23:59:59Z'
+                TransactionFromDateTime: '2026-01-01T00:00:00Z'
+                TransactionToDateTime: '2026-12-31T23:59:59Z'
+              Risk: {}
+      responses:
+        '201':
+          description: Consent resource created successfully
+          headers:
+            x-fapi-interaction-id:
+              schema:
+                type: string
+                format: uuid
+            Location:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConsentResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /consents/{consentId}:
+    get:
+      summary: Get Consent Details
+      description: Retrieves the current status, permissions, and lifecycle timestamps for a specified consent.
+      operationId: getConsentById
+      tags:
+        - Consent Management
+      parameters:
+        - name: consentId
+          in: path
+          required: true
+          description: Opaque UUID identifier of the consent resource.
+          schema:
+            type: string
+            format: uuid
+            example: 8e45fa67-b892-4f0e-9201-9871ab34cd01
+        - $ref: '#/components/parameters/xFapiInteractionId'
+        - $ref: '#/components/parameters/xFapiFinancialId'
+        - $ref: '#/components/parameters/xFapiCustomerIpAddress'
+      responses:
+        '200':
+          description: Consent details successfully returned
+          headers:
+            x-fapi-interaction-id:
+              schema:
+                type: string
+                format: uuid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConsentResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+    delete:
+      summary: Revoke Consent Resource
+      description: Revokes an active or pending consent resource. Invalidates all associated tokens immediately.
+      operationId: revokeConsent
+      tags:
+        - Consent Management
+      parameters:
+        - name: consentId
+          in: path
+          required: true
+          description: Opaque UUID identifier of the consent resource to revoke.
+          schema:
+            type: string
+            format: uuid
+            example: 8e45fa67-b892-4f0e-9201-9871ab34cd01
+        - $ref: '#/components/parameters/xFapiInteractionId'
+        - $ref: '#/components/parameters/xFapiFinancialId'
+        - $ref: '#/components/parameters/xFapiCustomerIpAddress'
+      responses:
+        '204':
+          description: Consent successfully revoked. Tokens invalidated.
+          headers:
+            x-fapi-interaction-id:
+              schema:
+                type: string
+                format: uuid
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+components:
+  securitySchemes:
+    OAuth2Security:
+      type: oauth2
+      description: Financial-Grade API (FAPI 1.0 Advanced) Authorization Code Flow with PKCE and mTLS.
+      flows:
+        authorizationCode:
+          authorizationUrl: https://sandbox.api.meridianbank.example/oauth/authorize
+          tokenUrl: https://sandbox.api.meridianbank.example/oauth/token
+          scopes:
+            consents: Management of Open Banking consent resources
+            accounts: Read-only access to customer accounts, balances, transactions
+            payments: Initiation of domestic and international payment orders
+            events: Subscription and polling for real-time lifecycle webhooks
+
+  parameters:
+    xFapiInteractionId:
+      name: x-fapi-interaction-id
+      in: header
+      required: false
+      description: Unique RFC4122 UUID correlation identifier for end-to-end request tracing.
+      schema:
+        type: string
+        format: uuid
+        example: c3a42fa7-7c08-41ec-bce6-32ec79bdfb12
+    xFapiFinancialId:
+      name: x-fapi-financial-id
+      in: header
+      required: true
+      description: Unique identifier of the Account Servicing Payment Service Provider (ASPSP).
+      schema:
+        type: string
+        example: meridian-bank-uk-001
+    xIdempotencyKey:
+      name: x-idempotency-key
+      in: header
+      required: true
+      description: Unique token to ensure idempotent state-altering execution within a 48-hour deduplication window.
+      schema:
+        type: string
+        format: uuid
+        example: e81b17b2-4d43-4f93-8472-a7209930f306
+    xFapiCustomerIpAddress:
+      name: x-fapi-customer-ip-address
+      in: header
+      required: false
+      description: IP address of the PSL user/customer device originating the session.
+      schema:
+        type: string
+        example: 198.51.100.45
+
+  schemas:
+    ConsentPermission:
+      type: string
+      enum:
+        - ReadAccountsBasic
+        - ReadAccountsDetail
+        - ReadBalances
+        - ReadTransactionsBasic
+        - ReadTransactionsDetail
+        - ReadBeneficiaries
+        - ReadStandingOrders
+        - ReadDirectDebits
+        - ReadProducts
+        - ReadOffers
+
+    ConsentStatus:
+      type: string
+      enum:
+        - AwaitingAuthorisation
+        - Authorised
+        - Rejected
+        - Revoked
+        - Expired
+
+    CreateConsentRequest:
+      type: object
+      required:
+        - Data
+        - Risk
+      properties:
+        Data:
+          type: object
+          required:
+            - Permissions
+          properties:
+            Permissions:
+              type: array
+              items:
+                $ref: '#/components/schemas/ConsentPermission'
+            ExpirationDateTime:
+              type: string
+              format: date-time
+              example: '2026-12-31T23:59:59Z'
+            TransactionFromDateTime:
+              type: string
+              format: date-time
+              example: '2026-01-01T00:00:00Z'
+            TransactionToDateTime:
+              type: string
+              format: date-time
+              example: '2026-12-31T23:59:59Z'
+        Risk:
+          type: object
+          description: Risk scoring profile indicators
+
+    ConsentResource:
+      type: object
+      required:
+        - ConsentId
+        - Status
+        - StatusUpdateDateTime
+        - CreationDateTime
+        - Permissions
+      properties:
+        ConsentId:
+          type: string
+          format: uuid
+          example: 8e45fa67-b892-4f0e-9201-9871ab34cd01
+        Status:
+          $ref: '#/components/schemas/ConsentStatus'
+        StatusUpdateDateTime:
+          type: string
+          format: date-time
+          example: '2026-11-23T11:00:00Z'
+        CreationDateTime:
+          type: string
+          format: date-time
+          example: '2026-11-23T10:55:00Z'
+        Permissions:
+          type: array
+          items:
+            $ref: '#/components/schemas/ConsentPermission'
+        ExpirationDateTime:
+          type: string
+          format: date-time
+          example: '2026-12-31T23:59:59Z'
+        TransactionFromDateTime:
+          type: string
+          format: date-time
+        TransactionToDateTime:
+          type: string
+          format: date-time
+        AuthorisedAccounts:
+          type: array
+          items:
+            type: string
+            format: uuid
+          example:
+            - 22289-01-meridian
+            - 22289-02-meridian
+
+    ConsentResponse:
+      type: object
+      required:
+        - Data
+        - Links
+        - Meta
+      properties:
+        Data:
+          $ref: '#/components/schemas/ConsentResource'
+        Links:
+          $ref: '#/components/schemas/Links'
+        Meta:
+          $ref: '#/components/schemas/Meta'
+
+    Links:
+      type: object
+      required:
+        - Self
+      properties:
+        Self:
+          type: string
+          format: uri
+        First:
+          type: string
+          format: uri
+        Prev:
+          type: string
+          format: uri
+        Next:
+          type: string
+          format: uri
+        Last:
+          type: string
+          format: uri
+
+    Meta:
+      type: object
+      properties:
+        TotalPages:
+          type: integer
+          example: 1
+        TotalRecords:
+          type: integer
+          example: 1
+        FirstAvailableDateTime:
+          type: string
+          format: date-time
+        LastAvailableDateTime:
+          type: string
+          format: date-time
+
+    ErrorResponse:
+      type: object
+      required:
+        - Code
+        - Id
+        - Message
+        - Path
+        - Url
+      properties:
+        Code:
+          type: string
+          example: OBEX.Field.Missing
+        Id:
+          type: string
+          format: uuid
+          example: f47ac10b-58cc-4372-a567-0e02b2c3d479
+        Message:
+          type: string
+          example: Required header [x-fapi-financial-id] is missing or invalid.
+        Path:
+          type: string
+          example: Headers.x-fapi-financial-id
+        Url:
+          type: string
+          format: uri
+          example: https://developer.meridianbank.example/errors/OBEX.Field.Missing
+
+  responses:
+    BadRequest:
+      description: 400 Bad Request - Syntax error or invalid field constraints
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    Unauthorized:
+      description: 401 Unauthorized - Missing or invalid OAuth 2.0 Bearer token
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    Forbidden:
+      description: 403 Forbidden - Access denied due to scope or consent boundary violation
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    NotFound:
+      description: 404 Not Found - Target resource identifier does not exist
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    TooManyRequests:
+      description: 429 Too Many Requests - Token bucket rate limit exceeded
+      headers:
+        X-RateLimit-Limit:
+          schema:
+            type: integer
+            example: 300
+        X-RateLimit-Remaining:
+          schema:
+            type: integer
+            example: 0
+        X-RateLimit-Reset:
+          schema:
+            type: integer
+            example: 1679558400
+        Retry-After:
+          schema:
+            type: integer
+            example: 30
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    InternalServerError:
+      description: 500 Internal Server Error - Unhandled backend failure
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'

@@ -1,0 +1,747 @@
+openapi: 3.0.3
+info:
+  title: Meridian Bank Open Banking - Accounts API
+  version: 3.1.0
+  description: >
+    Account Information Service (AIS) API compliant with UK OBIE v3.1.x, EU PSD2 RTS,
+    and Australia CDR. Exposes accounts, balances, transactions, beneficiaries,
+    standing orders, and direct debits behind strict OAuth 2.0 / FAPI 1.0 Advanced consent boundaries.
+  contact:
+    name: Meridian API Platform Team
+    email: api-support@meridianbank.example
+    url: https://developer.meridianbank.example
+  license:
+    name: Apache 2.0
+    url: https://www.apache.org/licenses/LICENSE-2.0.html
+servers:
+  - url: https://sandbox.api.meridianbank.example/v3.1
+    description: Sandbox testing environment
+  - url: https://api.meridianbank.example/v3.1
+    description: Production environment
+security:
+  - OAuth2Security:
+      - accounts
+
+paths:
+  /accounts:
+    get:
+      summary: List Consented Accounts
+      description: Returns an array of bank accounts that the authenticated customer has explicitly consented to share with the TPP.
+      operationId: getAccounts
+      tags:
+        - Accounts
+      parameters:
+        - $ref: '#/components/parameters/xFapiInteractionId'
+        - $ref: '#/components/parameters/xFapiFinancialId'
+        - $ref: '#/components/parameters/xFapiCustomerIpAddress'
+        - name: page
+          in: query
+          description: Page number for paginated results
+          schema:
+            type: integer
+            default: 1
+        - name: per_page
+          in: query
+          description: Number of records per page (max 100)
+          schema:
+            type: integer
+            default: 25
+      responses:
+        '200':
+          description: Successfully retrieved accounts list
+          headers:
+            x-fapi-interaction-id:
+              schema:
+                type: string
+                format: uuid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountsResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /accounts/{accountId}:
+    get:
+      summary: Get Account Details
+      description: Retrieves comprehensive details for an individual account, including identifiers, nickname, currency, and status.
+      operationId: getAccountById
+      tags:
+        - Accounts
+      parameters:
+        - name: accountId
+          in: path
+          required: true
+          description: Opaque UUID identifier of the customer account.
+          schema:
+            type: string
+            example: acc-8921-prod-01
+        - $ref: '#/components/parameters/xFapiInteractionId'
+        - $ref: '#/components/parameters/xFapiFinancialId'
+        - $ref: '#/components/parameters/xFapiCustomerIpAddress'
+      responses:
+        '200':
+          description: Account details retrieved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountDetailResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /accounts/{accountId}/balances:
+    get:
+      summary: Get Account Balances
+      description: Returns real-time ledger balance, cleared balance, and available credit limit for the designated account.
+      operationId: getAccountBalances
+      tags:
+        - Balances
+      parameters:
+        - name: accountId
+          in: path
+          required: true
+          schema:
+            type: string
+            example: acc-8921-prod-01
+        - $ref: '#/components/parameters/xFapiInteractionId'
+        - $ref: '#/components/parameters/xFapiFinancialId'
+        - $ref: '#/components/parameters/xFapiCustomerIpAddress'
+      responses:
+        '200':
+          description: Current account balances retrieved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BalancesResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /accounts/{accountId}/transactions:
+    get:
+      summary: Get Paginated Transactions History
+      description: Returns historical transactions with date range filtering and cursor-based pagination.
+      operationId: getAccountTransactions
+      tags:
+        - Transactions
+      parameters:
+        - name: accountId
+          in: path
+          required: true
+          schema:
+            type: string
+            example: acc-8921-prod-01
+        - name: fromBookingDateTime
+          in: query
+          description: ISO 8601 start date-time filter (defaults to 90 days ago)
+          schema:
+            type: string
+            format: date-time
+            example: '2026-08-01T00:00:00Z'
+        - name: toBookingDateTime
+          in: query
+          description: ISO 8601 end date-time filter
+          schema:
+            type: string
+            format: date-time
+            example: '2026-11-23T23:59:59Z'
+        - name: cursor
+          in: query
+          description: Opaque cursor for O(1) pagination
+          schema:
+            type: string
+            example: tx-cursor-202611-992
+        - name: limit
+          in: query
+          description: Maximum number of transactions to return
+          schema:
+            type: integer
+            default: 20
+        - $ref: '#/components/parameters/xFapiInteractionId'
+        - $ref: '#/components/parameters/xFapiFinancialId'
+        - $ref: '#/components/parameters/xFapiCustomerIpAddress'
+      responses:
+        '200':
+          description: Transaction history list returned
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TransactionsResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /accounts/{accountId}/beneficiaries:
+    get:
+      summary: List Registered Beneficiaries
+      description: Returns trusted counterparties and saved payees associated with the specified account.
+      operationId: getAccountBeneficiaries
+      tags:
+        - Beneficiaries
+      parameters:
+        - name: accountId
+          in: path
+          required: true
+          schema:
+            type: string
+            example: acc-8921-prod-01
+        - $ref: '#/components/parameters/xFapiInteractionId'
+        - $ref: '#/components/parameters/xFapiFinancialId'
+        - $ref: '#/components/parameters/xFapiCustomerIpAddress'
+      responses:
+        '200':
+          description: Beneficiaries list returned
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BeneficiariesResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /accounts/{accountId}/standing-orders:
+    get:
+      summary: List Standing Orders
+      description: Returns recurring scheduled payment mandates set up on the account.
+      operationId: getAccountStandingOrders
+      tags:
+        - Standing Orders
+      parameters:
+        - name: accountId
+          in: path
+          required: true
+          schema:
+            type: string
+            example: acc-8921-prod-01
+        - $ref: '#/components/parameters/xFapiInteractionId'
+        - $ref: '#/components/parameters/xFapiFinancialId'
+        - $ref: '#/components/parameters/xFapiCustomerIpAddress'
+      responses:
+        '200':
+          description: Standing orders returned
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StandingOrdersResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /accounts/{accountId}/direct-debits:
+    get:
+      summary: List Direct Debit Mandates
+      description: Returns automated direct debit authorisations established on the customer account.
+      operationId: getAccountDirectDebits
+      tags:
+        - Direct Debits
+      parameters:
+        - name: accountId
+          in: path
+          required: true
+          schema:
+            type: string
+            example: acc-8921-prod-01
+        - $ref: '#/components/parameters/xFapiInteractionId'
+        - $ref: '#/components/parameters/xFapiFinancialId'
+        - $ref: '#/components/parameters/xFapiCustomerIpAddress'
+      responses:
+        '200':
+          description: Direct debit mandates returned
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DirectDebitsResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+components:
+  securitySchemes:
+    OAuth2Security:
+      type: oauth2
+      flows:
+        authorizationCode:
+          authorizationUrl: https://sandbox.api.meridianbank.example/oauth/authorize
+          tokenUrl: https://sandbox.api.meridianbank.example/oauth/token
+          scopes:
+            accounts: Access account, balance, transaction, and mandate information
+
+  parameters:
+    xFapiInteractionId:
+      name: x-fapi-interaction-id
+      in: header
+      required: false
+      schema:
+        type: string
+        format: uuid
+        example: c3a42fa7-7c08-41ec-bce6-32ec79bdfb12
+    xFapiFinancialId:
+      name: x-fapi-financial-id
+      in: header
+      required: true
+      schema:
+        type: string
+        example: meridian-bank-uk-001
+    xFapiCustomerIpAddress:
+      name: x-fapi-customer-ip-address
+      in: header
+      required: false
+      schema:
+        type: string
+        example: 198.51.100.45
+
+  schemas:
+    Account:
+      type: object
+      required:
+        - AccountId
+        - Currency
+        - AccountType
+        - AccountSubType
+        - Status
+        - Nickname
+      properties:
+        AccountId:
+          type: string
+          example: acc-8921-prod-01
+        Currency:
+          type: string
+          pattern: '^[A-Z]{3}$'
+          example: GBP
+        AccountType:
+          type: string
+          enum: [Personal, Business]
+          example: Personal
+        AccountSubType:
+          type: string
+          enum: [CurrentAccount, Savings, CreditCard, Loan]
+          example: CurrentAccount
+        Status:
+          type: string
+          enum: [Enabled, Disabled, Pending, Deleted]
+          example: Enabled
+        StatusUpdateDateTime:
+          type: string
+          format: date-time
+          example: '2026-01-15T09:00:00Z'
+        Nickname:
+          type: string
+          example: Premier Checking Account
+        AccountIdentification:
+          type: array
+          items:
+            type: object
+            required: [SchemeName, Identification]
+            properties:
+              SchemeName:
+                type: string
+                example: UK.OBIE.SortCodeAccountNumber
+              Identification:
+                type: string
+                example: '204514-98471203'
+              Name:
+                type: string
+                example: Priya Mehta
+
+    Balance:
+      type: object
+      required:
+        - AccountId
+        - Amount
+        - CreditDebitIndicator
+        - Type
+        - DateTime
+      properties:
+        AccountId:
+          type: string
+          example: acc-8921-prod-01
+        Amount:
+          type: object
+          required: [Amount, Currency]
+          properties:
+            Amount:
+              type: string
+              example: '14820.50'
+            Currency:
+              type: string
+              example: GBP
+        CreditDebitIndicator:
+          type: string
+          enum: [Credit, Debit]
+          example: Credit
+        Type:
+          type: string
+          enum: [InterimAvailable, InterimBooked, ClosingAvailable, OpeningBooked]
+          example: InterimAvailable
+        DateTime:
+          type: string
+          format: date-time
+          example: '2026-11-23T11:00:00Z'
+
+    Transaction:
+      type: object
+      required:
+        - TransactionId
+        - AccountId
+        - Amount
+        - CreditDebitIndicator
+        - Status
+        - BookingDateTime
+      properties:
+        TransactionId:
+          type: string
+          example: tx-77491-001
+        AccountId:
+          type: string
+          example: acc-8921-prod-01
+        Amount:
+          type: object
+          required: [Amount, Currency]
+          properties:
+            Amount:
+              type: string
+              example: '42.99'
+            Currency:
+              type: string
+              example: GBP
+        CreditDebitIndicator:
+          type: string
+          enum: [Credit, Debit]
+          example: Debit
+        Status:
+          type: string
+          enum: [Booked, Pending]
+          example: Booked
+        BookingDateTime:
+          type: string
+          format: date-time
+          example: '2026-11-22T14:23:10Z'
+        ValueDateTime:
+          type: string
+          format: date-time
+          example: '2026-11-22T14:23:10Z'
+        TransactionInformation:
+          type: string
+          example: Whole Foods Market - Kensington
+        MerchantDetails:
+          type: object
+          properties:
+            MerchantName:
+              type: string
+              example: Whole Foods
+            MerchantCategoryCode:
+              type: string
+              example: '5411'
+
+    Beneficiary:
+      type: object
+      required: [BeneficiaryId, AccountId, Reference]
+      properties:
+        BeneficiaryId:
+          type: string
+          example: ben-441-01
+        AccountId:
+          type: string
+          example: acc-8921-prod-01
+        Reference:
+          type: string
+          example: Apartment Rent
+        CreditorAccount:
+          type: object
+          properties:
+            SchemeName:
+              type: string
+              example: UK.OBIE.SortCodeAccountNumber
+            Identification:
+              type: string
+              example: '400512-11883344'
+            Name:
+              type: string
+              example: High Street Properties Ltd
+
+    StandingOrder:
+      type: object
+      required: [StandingOrderId, AccountId, Frequency, FirstPaymentDateTime, NextPaymentAmount]
+      properties:
+        StandingOrderId:
+          type: string
+          example: so-9901-01
+        AccountId:
+          type: string
+          example: acc-8921-prod-01
+        Frequency:
+          type: string
+          example: Monthly
+        FirstPaymentDateTime:
+          type: string
+          format: date-time
+          example: '2026-01-01T00:00:00Z'
+        NextPaymentDateTime:
+          type: string
+          format: date-time
+          example: '2026-12-01T00:00:00Z'
+        NextPaymentAmount:
+          type: object
+          properties:
+            Amount:
+              type: string
+              example: '1250.00'
+            Currency:
+              type: string
+              example: GBP
+
+    DirectDebit:
+      type: object
+      required: [DirectDebitId, AccountId, MandateIdentification, DirectDebitStatusCode]
+      properties:
+        DirectDebitId:
+          type: string
+          example: dd-3321-01
+        AccountId:
+          type: string
+          example: acc-8921-prod-01
+        MandateIdentification:
+          type: string
+          example: MNDT-BRITISH-GAS-9921
+        DirectDebitStatusCode:
+          type: string
+          enum: [Active, Cancelled]
+          example: Active
+        Name:
+          type: string
+          example: British Gas Energy
+        PreviousPaymentAmount:
+          type: object
+          properties:
+            Amount:
+              type: string
+              example: '86.40'
+            Currency:
+              type: string
+              example: GBP
+
+    AccountsResponse:
+      type: object
+      required: [Data, Links, Meta]
+      properties:
+        Data:
+          type: object
+          required: [Account]
+          properties:
+            Account:
+              type: array
+              items:
+                $ref: '#/components/schemas/Account'
+        Links:
+          $ref: '#/components/schemas/Links'
+        Meta:
+          $ref: '#/components/schemas/Meta'
+
+    AccountDetailResponse:
+      type: object
+      required: [Data, Links, Meta]
+      properties:
+        Data:
+          type: object
+          required: [Account]
+          properties:
+            Account:
+              $ref: '#/components/schemas/Account'
+        Links:
+          $ref: '#/components/schemas/Links'
+        Meta:
+          $ref: '#/components/schemas/Meta'
+
+    BalancesResponse:
+      type: object
+      required: [Data, Links, Meta]
+      properties:
+        Data:
+          type: object
+          required: [Balance]
+          properties:
+            Balance:
+              type: array
+              items:
+                $ref: '#/components/schemas/Balance'
+        Links:
+          $ref: '#/components/schemas/Links'
+        Meta:
+          $ref: '#/components/schemas/Meta'
+
+    TransactionsResponse:
+      type: object
+      required: [Data, Links, Meta]
+      properties:
+        Data:
+          type: object
+          required: [Transaction]
+          properties:
+            Transaction:
+              type: array
+              items:
+                $ref: '#/components/schemas/Transaction'
+        Links:
+          $ref: '#/components/schemas/Links'
+        Meta:
+          $ref: '#/components/schemas/Meta'
+
+    BeneficiariesResponse:
+      type: object
+      required: [Data, Links, Meta]
+      properties:
+        Data:
+          type: object
+          required: [Beneficiary]
+          properties:
+            Beneficiary:
+              type: array
+              items:
+                $ref: '#/components/schemas/Beneficiary'
+        Links:
+          $ref: '#/components/schemas/Links'
+        Meta:
+          $ref: '#/components/schemas/Meta'
+
+    StandingOrdersResponse:
+      type: object
+      required: [Data, Links, Meta]
+      properties:
+        Data:
+          type: object
+          required: [StandingOrder]
+          properties:
+            StandingOrder:
+              type: array
+              items:
+                $ref: '#/components/schemas/StandingOrder'
+        Links:
+          $ref: '#/components/schemas/Links'
+        Meta:
+          $ref: '#/components/schemas/Meta'
+
+    DirectDebitsResponse:
+      type: object
+      required: [Data, Links, Meta]
+      properties:
+        Data:
+          type: object
+          required: [DirectDebit]
+          properties:
+            DirectDebit:
+              type: array
+              items:
+                $ref: '#/components/schemas/DirectDebit'
+        Links:
+          $ref: '#/components/schemas/Links'
+        Meta:
+          $ref: '#/components/schemas/Meta'
+
+    Links:
+      type: object
+      required: [Self]
+      properties:
+        Self: { type: string, format: uri }
+        First: { type: string, format: uri }
+        Prev: { type: string, format: uri }
+        Next: { type: string, format: uri }
+        Last: { type: string, format: uri }
+
+    Meta:
+      type: object
+      properties:
+        TotalPages: { type: integer, example: 1 }
+        TotalRecords: { type: integer, example: 3 }
+        FirstAvailableDateTime: { type: string, format: date-time }
+        LastAvailableDateTime: { type: string, format: date-time }
+
+    ErrorResponse:
+      type: object
+      required: [Code, Id, Message, Path, Url]
+      properties:
+        Code: { type: string, example: OBEX.Field.Missing }
+        Id: { type: string, format: uuid, example: f47ac10b-58cc-4372-a567-0e02b2c3d479 }
+        Message: { type: string, example: Detailed error diagnostic message. }
+        Path: { type: string, example: Parameters.accountId }
+        Url: { type: string, format: uri, example: https://developer.meridianbank.example/errors/OBEX.Field.Missing }
+
+  responses:
+    Unauthorized:
+      description: 401 Unauthorized - Missing or expired Bearer token
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    Forbidden:
+      description: 403 Forbidden - Missing required consent or account boundary mismatch
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    NotFound:
+      description: 404 Not Found - Specified account not found
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    TooManyRequests:
+      description: 429 Too Many Requests - Rate limit exceeded
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    InternalServerError:
+      description: 500 Internal Server Error - Core banking or gateway failure
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'

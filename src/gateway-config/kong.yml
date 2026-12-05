@@ -1,0 +1,68 @@
+_format_version: "3.0"
+
+services:
+  - name: meridian-consent-service
+    url: http://127.0.0.1:8000/v3.1/consents
+    routes:
+      - name: consent-routes
+        paths:
+          - /v3.1/consents
+        methods:
+          - POST
+          - GET
+          - DELETE
+        strip_path: false
+    plugins:
+      - name: rate-limiting
+        config:
+          minute: 120
+          policy: local
+          fault_tolerant: true
+
+  - name: meridian-accounts-service
+    url: http://127.0.0.1:8000/v3.1/accounts
+    routes:
+      - name: accounts-routes
+        paths:
+          - /v3.1/accounts
+        methods:
+          - GET
+        strip_path: false
+    plugins:
+      - name: rate-limiting
+        config:
+          minute: 300
+          policy: local
+
+  - name: meridian-payments-service
+    url: http://127.0.0.1:8000/v3.1/domestic-payments
+    routes:
+      - name: payments-routes
+        paths:
+          - /v3.1/domestic-payments
+          - /v3.1/domestic-payment-consents
+          - /v3.1/international-payments
+          - /v3.1/international-payment-consents
+        methods:
+          - POST
+          - GET
+        strip_path: false
+    plugins:
+      - name: rate-limiting
+        config:
+          minute: 60
+          policy: local
+
+plugins:
+  - name: correlation-id
+    config:
+      header_name: x-fapi-interaction-id
+      generator: uuid
+      echo_downstream: true
+
+  - name: response-transformer
+    config:
+      add:
+        headers:
+          - "x-fapi-financial-id: meridian-bank-uk-001"
+          - "Sunset: Wed, 31 Dec 2027 23:59:59 GMT"

@@ -1,0 +1,33 @@
+sequenceDiagram
+    autonumber
+    participant Customer as Payer (Customer)
+    participant TPP as PISP Application
+    participant Gateway as API Gateway
+    participant AuthServer as Auth Server
+    participant PaymentSvc as Payment Clearing Engine
+
+    Note over TPP,Gateway: Step 1: Establish Payment Consent
+    TPP->>Gateway: POST /v3.1/domestic-payment-consents (Amount, Creditor, Risk)
+    Gateway-->>TPP: 201 Created (ConsentId, Status=AwaitingAuthorisation)
+
+    Note over TPP,AuthServer: Step 2: Customer Payment SCA
+    TPP->>AuthServer: POST /oauth/par (consent_id, scope=payments)
+    AuthServer-->>TPP: request_uri
+    TPP->>Customer: Redirect to /oauth/authorize
+    Customer->>AuthServer: Authenticate SCA & Authorize Payment
+    AuthServer-->>TPP: Redirect with code & state
+
+    Note over TPP,AuthServer: Step 3: Payment Token Exchange
+    TPP->>AuthServer: POST /oauth/token (code, code_verifier)
+    AuthServer-->>TPP: access_token (Scoped for single payment execution)
+
+    Note over TPP,PaymentSvc: Step 4: Idempotent Payment Initiation
+    TPP->>Gateway: POST /v3.1/domestic-payments (x-idempotency-key, ConsentId)
+    Gateway->>Gateway: Check Redis Idempotency Cache (Deduplication Guard)
+    Gateway->>PaymentSvc: Dispatch Order to UK Faster Payments Rail
+    PaymentSvc-->>Gateway: Accepted Settlement In Process
+    Gateway-->>TPP: 201 Created (DomesticPaymentId, Status=AcceptedSettlementCompleted)
+
+    Note over TPP,Gateway: Step 5: Lifecycle Tracking
+    TPP->>Gateway: GET /v3.1/domestic-payments/{id}
+    Gateway-->>TPP: 200 OK (Real-time Settlement Status)

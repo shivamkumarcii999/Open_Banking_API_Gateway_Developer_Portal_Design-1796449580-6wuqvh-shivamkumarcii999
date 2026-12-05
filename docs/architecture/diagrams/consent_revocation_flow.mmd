@@ -1,0 +1,23 @@
+sequenceDiagram
+    autonumber
+    participant Customer as Bank Customer
+    participant MobileApp as Meridian Mobile Banking App
+    participant ConsentSvc as Consent Microservice
+    participant Gateway as API Gateway
+    participant EventPipeline as Event Notification Stream (SSE)
+    participant TPP as Third-Party Provider
+
+    Note over Customer,ConsentSvc: Customer Revocation Trigger
+    Customer->>MobileApp: View Open Banking Consents & Tap "Revoke Access"
+    MobileApp->>ConsentSvc: DELETE /consents/{consentId}
+    ConsentSvc->>ConsentSvc: Update Status = Revoked, Timestamp = Now()
+    ConsentSvc->>Gateway: Invalidate Active Tokens & Blacklist Session
+    ConsentSvc->>EventPipeline: Publish urn:bank:events:consent-revoked
+
+    alt Push Notification (Webhook)
+        EventPipeline->>TPP: POST /webhooks (Signed Security Event Token SET)
+        TPP-->>EventPipeline: 202 Accepted
+    else Polling Mode
+        TPP->>Gateway: POST /v3.1/events (Polling Request with ack)
+        Gateway-->>TPP: 200 OK (Array of SET Event Tokens)
+    end

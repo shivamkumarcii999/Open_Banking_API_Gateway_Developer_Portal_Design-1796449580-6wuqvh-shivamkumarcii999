@@ -1,0 +1,37 @@
+sequenceDiagram
+    autonumber
+    participant Customer as Bank Customer
+    participant TPP as TPP Application
+    participant Gateway as Meridian API Gateway
+    participant AuthServer as Meridian Auth Server
+    participant ConsentSvc as Consent Microservice
+    participant AccountSvc as Account Microservice
+
+    Note over TPP,ConsentSvc: Phase 1: Consent Creation
+    TPP->>Gateway: POST /v3.1/consents (Permissions, Expiry, FAPI headers)
+    Gateway->>ConsentSvc: Create consent resource
+    ConsentSvc-->>Gateway: ConsentId, Status=AwaitingAuthorisation
+    Gateway-->>TPP: 201 Created (ConsentId)
+
+    Note over Customer,AuthServer: Phase 2: Pushed Authorization & Customer Consent
+    TPP->>AuthServer: POST /oauth/par (consent_id, code_challenge, mTLS cert)
+    AuthServer-->>TPP: request_uri (Expires in 90s)
+    TPP->>AuthServer: GET /oauth/authorize?request_uri=...
+    AuthServer->>Customer: Display login & consent permissions screen
+    Customer->>AuthServer: Authenticate (SCA: Biometric/Password) & Select Accounts
+    AuthServer->>ConsentSvc: Update status=Authorised
+    AuthServer-->>TPP: 302 Redirect (JARM signed code, state)
+
+    Note over TPP,AuthServer: Phase 3: Token Exchange with PKCE
+    TPP->>AuthServer: POST /oauth/token (code, code_verifier, mTLS client cert)
+    AuthServer->>AuthServer: Verify SHA256(code_verifier) == code_challenge
+    AuthServer->>AuthServer: Bind certificate thumbprint (x5t#S256 in cnf claim)
+    AuthServer-->>TPP: access_token [HoK], refresh_token, id_token
+
+    Note over TPP,AccountSvc: Phase 4: API Access
+    TPP->>Gateway: GET /v3.1/accounts (Bearer HoK token, FAPI headers)
+    Gateway->>Gateway: Validate token signature, cert thumbprint & consent boundary
+    Gateway->>Gateway: Check Token Bucket rate limiter (300 req/min)
+    Gateway->>AccountSvc: Fetch consented accounts
+    AccountSvc-->>Gateway: Account entities
+    Gateway-->>TPP: 200 OK (Standardized Open Banking JSON Envelope)

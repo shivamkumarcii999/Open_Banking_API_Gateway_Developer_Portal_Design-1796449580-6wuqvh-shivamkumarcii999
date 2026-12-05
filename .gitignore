@@ -1,0 +1,15 @@
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+.pytest_cache/
+.coverage
+.env
+.venv/
+venv/
+node_modules/
+.DS_Store
+Thumbs.db
+*.log
+463549D_Open_Banking_API_Gateway_Developer_Portal_Design.pdf

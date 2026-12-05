@@ -1,0 +1,28 @@
+graph TD
+    subgraph Ingress [Perimeter Defense Layer]
+        DNS[AWS Route 53 Anycast DNS] --> WAF[Cloudflare Edge DDoS & WAF]
+        WAF --> NLB[AWS Network Load Balancer Multi-AZ]
+    end
+
+    subgraph AWS_London [AWS Region eu-west-2 London Primary]
+        NLB --> K1[AZ-1 Kong Gateway Pods]
+        NLB --> K2[AZ-2 Kong Gateway Pods]
+        NLB --> K3[AZ-3 Kong Gateway Pods]
+
+        K1 --> App1[AZ-1 FastAPI Sandbox Pods]
+        K2 --> App2[AZ-2 FastAPI Sandbox Pods]
+        K3 --> App3[AZ-3 FastAPI Sandbox Pods]
+
+        App1 & App2 & App3 --> RedisCluster[Redis 7.2 Multi-AZ Cluster]
+        App1 & App2 & App3 --> AuroraCluster[Aurora PostgreSQL Multi-AZ Cluster]
+    end
+
+    subgraph Core_Datacenter [On-Premises Core Banking London]
+        App1 & App2 & App3 -->|AWS Direct Connect 10Gbps| T24[Temenos T24 Monolithic Core Ledger]
+    end
+
+    subgraph AWS_Dublin [AWS Region eu-west-1 Warm Standby DR]
+        DNS -.->|Automated Failover < 90s| DR_NLB[Dublin NLB]
+        DR_NLB -.-> DR_Gateway[Dublin Gateway Cluster]
+        AuroraCluster -.->|Synchronous Replication RPO=0| DR_Aurora[(Dublin Aurora Replica)]
+    end

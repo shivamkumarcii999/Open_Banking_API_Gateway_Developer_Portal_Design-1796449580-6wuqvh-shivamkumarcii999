@@ -1,0 +1,33 @@
+{
+  "intern_id": "ZETHETA_INT_2026_P01D",
+  "intern_name": "Priya Mehta",
+  "intern_email": "priya.mehta@meridianbank.example",
+  "project_code": "P01D",
+  "project_title": "Open Banking API Gateway & Developer Portal Design",
+  "submission_type": "github",
+  "submission_date": "2026-11-23T11:30:00Z",
+  "tech_stack": [
+    "OpenAPI 3.0",
+    "Swagger Editor",
+    "Postman",
+    "Spectral",
+    "Draw.io",
+    "Figma",
+    "GitHub Actions",
+    "Python FastAPI",
+    "Uvicorn",
+    "Kong Gateway",
+    "Envoy Proxy",
+    "Docker"
+  ],
+  "duration_weeks": 1,
+  "github_repo_url": "https://github.com/ZethetaIntern/openbanking-api-gateway",
+  "assessment_criteria": {
+    "api_platform_engineering": true,
+    "open_banking_standards": true,
+    "oauth_fapi_security": true,
+    "developer_experience": true,
+    "api_governance": true,
+    "documentation_quality": true
+  }
+}
